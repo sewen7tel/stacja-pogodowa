@@ -2,7 +2,9 @@ name: Stacja pogodowa
 
 on:
   schedule:
-    - cron: "17 * * * *"      # co godzinę (GitHub bywa opóźniony o kilka–kilkanaście minut)
+    # GitHub traktuje harmonogram jako „najlepszy wysiłek” i przy obciążeniu pomija część uruchomień,
+    # dlatego próbujemy co 20 minut – nadmiarowe uruchomienia czekają w kolejce (concurrency) i nic nie psują.
+    - cron: "7,27,47 * * * *"
   workflow_dispatch:          # ręczne uruchomienie: Actions → Stacja pogodowa → Run workflow
   push:
     branches: [main]
