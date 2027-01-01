@@ -52,6 +52,8 @@ jobs:
           ECOWITT_API_KEY: ${{ secrets.ECOWITT_API_KEY }}
           ECOWITT_MAC: ${{ secrets.ECOWITT_MAC }}
           STACJA_NAZWA: ${{ vars.STACJA_NAZWA || 'Stacja pogodowa – Szczecin' }}
+          WIATR_OD: ${{ vars.WIATR_OD || '2026-12-30' }}
+          WIATR_OPIS: "podwyższenie masztu – wcześniej wiatr tłumiony przez komin"
         run: |
           for n in ECOWITT_APP_KEY ECOWITT_API_KEY ECOWITT_MAC; do
             [ -n "${!n}" ] || echo "::error::Brak sekretu $n (Settings → Secrets and variables → Actions)"

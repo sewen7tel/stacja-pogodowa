@@ -131,6 +131,9 @@ class Konfig:
         self.lon = float(g("stacja", "dlugosc") or "nan")
         self.imgw = g("imgw", "stacja_synop", "auto")
         self.prog_slonca = float(g("opcje", "prog_slonca", "0.5"))
+        # data zmiany montażu wiatromierza (wcześniejsze pomiary wiatru zaburzone)
+        self.wiatr_od = os.getenv("WIATR_OD") or g("stacja", "wiatr_od", "")
+        self.wiatr_opis = os.getenv("WIATR_OPIS") or g("stacja", "wiatr_opis", "podwyższenie masztu")
         self.pauza = float(g("opcje", "pauza_s", "2"))
         self.wc_wilgotnosc = g("weathercloud", "uwzglednij_wilgotnosc", "nie").lower() in ("tak", "1", "yes")
         self.wc_nazwa = g("weathercloud", "nazwa", "VEVOR")
@@ -759,7 +762,8 @@ def zbuduj_dane(cfg: Konfig, con) -> dict:
     wynik = {"meta": {"nazwa": cfg.nazwa, "tz": cfg.tz, "lat": lat, "lon": lon,
                       "wygenerowano": teraz, "sync_ecowitt": meta_get(con, "sync_ecowitt"),
                       "sync_imgw": meta_get(con, "sync_imgw"), "imgw_stacja": meta_get(con, "imgw_stacja"),
-                      "bledy": meta_get(con, "bledy", []), "prog_slonca": cfg.prog_slonca}}
+                      "bledy": meta_get(con, "bledy", []), "prog_slonca": cfg.prog_slonca,
+                      "wiatr_od": cfg.wiatr_od or None, "wiatr_opis": cfg.wiatr_opis}}
     if df.empty:
         wynik.update(fine={"t": []}, mid={"t": []}, daily={"d": []}, now={})
         return wynik

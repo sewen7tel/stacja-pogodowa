@@ -158,7 +158,7 @@ footer{color:#6f6b65;font-size:12px;margin-top:30px}
     <div class="card"><h2>Opad narastająco od 1 stycznia</h2><p class="opis">Suma opadów w milimetrach. Pomijane są lata, z których archiwum nie ma danych od 1 stycznia. Linia przerywana: norma 1991–2020.</p><div class="legend" id="legOR"></div><div class="chart" id="wykOR"></div></div>
     <div class="card"><h2>Wiatr w kolejnych miesiącach</h2>
       <div class="controls" style="margin:4px 0 8px"><div class="seg" id="wiatrTryb"></div><div class="seg" id="wiatrJedn"></div></div>
-      <p class="opis">Średnia prędkość: średnia z dób miesiąca. Poryw: największy w miesiącu.</p><div class="legend" id="legW"></div><div class="chart" id="wykW"></div></div>
+      <p class="opis">Średnia prędkość: średnia z dób miesiąca. Poryw: największy w miesiącu. <span id="opisWiatru"></span></p><div class="legend" id="legW"></div><div class="chart" id="wykW"></div></div>
   </div>
 
   <section class="card">
@@ -169,8 +169,8 @@ footer{color:#6f6b65;font-size:12px;margin-top:30px}
   </section>
 
   <div class="grid2 sec">
-    <div class="card"><h2>Róża wiatrów</h2><p class="opis">Udział pomiarów co 30 minut z ostatnich 12 miesięcy, z którego kierunku wiało, w klasach prędkości średniej. Cisza (poniżej 0,5 m/s) jest w środku, bez kierunku.</p>
-      <div class="controls" style="margin:4px 0 8px"><div class="seg" id="rozaJedn"></div></div><div class="legend" id="legRoza"></div><div class="chart" id="roza"></div></div>
+    <div class="card"><h2>Róża wiatrów</h2><p class="opis">Z którego kierunku wiało, w klasach prędkości średniej. Cisza (poniżej 0,5 m/s) jest w środku, bez kierunku. <span id="opisRozy"></span></p>
+      <div class="controls" style="margin:4px 0 8px"><div class="seg" id="rozaOkres"></div><div class="seg" id="rozaJedn"></div></div><div class="legend" id="legRoza"></div><div class="chart" id="roza"></div></div>
     <div class="card"><h2>Rekordy archiwum</h2><p class="opis">Wartości skrajne z podsumowań dobowych od początku archiwum.</p><div id="rekordy"></div></div>
   </div>
   <footer id="stopka"></footer>
@@ -359,7 +359,8 @@ function rysujPrzebieg(){
   cfg.s = cfg.s.filter(s=>s.y && s.y.length);
   legenda($('legPrzebieg'), cfg.leg);
   const tt = w==='daily' ? (t=>krotko(t,false)+' '+new Date(t*1000).getUTCFullYear()) : (t=>krotko(t));
-  const r = wykres($('wykPrzebieg'),{x:[st.od,st.do],series:cfg.s,height:300,include:cfg.include,zero:st.met==='temp',tipTitle:tt});
+  const vl = (WOD && st.met==='wind') ? [{t:WOD,lab:D.meta.wiatr_opis.split(' –')[0]}] : [];
+  const r = wykres($('wykPrzebieg'),{x:[st.od,st.do],series:cfg.s,height:300,include:cfg.include,zero:st.met==='temp',tipTitle:tt,vlines:vl});
   $('od').value=dataStr(st.od); $('do').value=dataStr(st.do-60);
   $('rozdzielczosc').textContent = 'Rozdzielczość: '+({fine:'pomiary co 5 minut',mid:'pomiary co 30 minut',daily:'podsumowania dobowe'})[w];
   if(r) pasekWiatru(w,r);
@@ -649,6 +650,7 @@ function wykresOR(){
 }
 const sw={tryb:'avg',jedn:'ms'};
 function wykresW(){
+  if(WOD) $('opisWiatru').textContent=`Do ${dStrPl(D.meta.wiatr_od,true)} pomiar zaniżony przez komin (potem ${D.meta.wiatr_opis.split(' –')[0]}).`;
   segment($('wiatrTryb'),[['avg','Średnia prędkość'],['max','Najsilniejszy poryw']],sw.tryb,v=>{sw.tryb=v; wykresW();});
   segment($('wiatrJedn'),[['ms','m/s'],['kmh','km/h']],sw.jedn,v=>{sw.jedn=v; wykresW();});
   const sr=srMiesiac(sw.tryb==='avg'?'wind':'gust', sw.tryb==='avg'?'avg':'max'), lata=Object.keys(sr).map(Number), k=sw.jedn==='kmh'?3.6:1, j=sw.jedn==='kmh'?'km/h':'m/s';
@@ -680,15 +682,24 @@ function kalendarz(){
 }
 
 // ── RÓŻA WIATRÓW
-const sr2={jedn:'ms'};
+const WOD = D.meta.wiatr_od ? lokPolnoc(D.meta.wiatr_od) : null;
+const sr2={jedn:'ms', okres: WOD && ostTs>WOD ? 'po' : 'przed'};
 function roza(){
   segment($('rozaJedn'),[['ms','m/s'],['kmh','km/h']],sr2.jedn,v=>{sr2.jedn=v; roza();});
+  const ro=$('rozaOkres'); if(WOD){ ro.style.display=''; segment(ro,[['po','Od '+dStrPl(D.meta.wiatr_od,true)],['przed','Wcześniej']],sr2.okres,v=>{sr2.okres=v; roza();}); } else ro.style.display='none';
   const KL=[[.5,1,'#d7dde6'],[1,2,'#8fa6c4'],[2,3,BLUE],[3,1e9,'#050505']];
   const lab=sr2.jedn==='kmh'?['1,8–3,5 km/h','3,6–7,1 km/h','7,2–10,7 km/h','od 10,8 km/h']:['0,5–0,9 m/s','1–1,9 m/s','2–2,9 m/s','od 3 m/s'];
   legenda($('legRoza'),KL.map((k,i)=>[lab[i],k[2]]));
-  const x=mid.t, w=col(mid,'wind'), d=col(mid,'dir'), od=ostTs-365*86400;
+  const x=mid.t, w=col(mid,'wind'), d=col(mid,'dir');
+  let od=ostTs-365*86400, doo=Infinity;
+  if(WOD){ if(sr2.okres==='po'){ od=WOD; } else { doo=WOD; od=WOD-365*86400; } }
   const cnt=Array.from({length:16},()=>[0,0,0,0]); let cisza=0, n=0;
-  for(let i=0;i<x.length;i++){ if(x[i]<od||!ok(w[i])) continue; n++; if(w[i]<.5||!ok(d[i])){ cisza++; continue; } const sek=Math.round(d[i]/22.5)%16; const k=KL.findIndex(q=>w[i]>=q[0]&&w[i]<q[1]); cnt[sek][k]++; }
+  for(let i=0;i<x.length;i++){ if(x[i]<od||x[i]>=doo||!ok(w[i])) continue; n++; if(w[i]<.5||!ok(d[i])){ cisza++; continue; } const sek=Math.round(d[i]/22.5)%16; const k=KL.findIndex(q=>w[i]>=q[0]&&w[i]<q[1]); cnt[sek][k]++; }
+  const dni=n/48;
+  $('opisRozy').textContent = WOD ? (sr2.okres==='po'
+      ? `Pomiary co 30 minut od ${dStrPl(D.meta.wiatr_od,true)} (${D.meta.wiatr_opis}), ${fmt(dni,0)} dni danych.` + (dni<60?' Przy krótkim okresie róża pokazuje głównie ostatnią pogodę – miarodajna będzie po kilku miesiącach.':'')
+      : `Pomiary co 30 minut z 12 miesięcy przed ${dStrPl(D.meta.wiatr_od,true)} – wiatr był wtedy tłumiony przez komin, kierunki i prędkości są zniekształcone.`)
+    : 'Udział pomiarów co 30 minut z ostatnich 12 miesięcy.';
   const el=$('roza'); if(!n){ el.innerHTML='<div class="empty">Brak danych o wietrze</div>'; return; }
   const W=Math.min(520,Math.max(300,el.clientWidth||460)), C=W/2, R=C-40, r0=R*.16;
   const proc=cnt.map(a=>a.map(v=>100*v/n)), mx=Math.max(...proc.map(a=>a.reduce((p,q)=>p+q,0)),1);
